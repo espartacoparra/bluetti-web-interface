@@ -2,7 +2,7 @@
 // Pure checks of the one-time import of browser statistics: no DOM, no fetch, no storage.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planLocalImport, isImportDone, statsKeyFor } from "../../ac50b/web/stats.js";
+import { planLocalImport, isImportDone, statsKeyFor } from "../../bluetti_monitor/web/stats.js";
 
 const legacy = JSON.stringify({
   version: 1,
@@ -32,7 +32,7 @@ test("no station id or no stored key means nothing to import", () => {
 test("builds the POST body from the stored key of this station only", () => {
   const plan = planLocalImport("SER1", legacy);
   assert.equal(plan.key, statsKeyFor("SER1"));
-  assert.equal(plan.key, "ac50b.stats.v1:SER1");
+  assert.equal(plan.key, "bluetti-monitor.stats.v1:SER1");
   assert.deepEqual(plan.body, {
     station: "SER1",
     days: {

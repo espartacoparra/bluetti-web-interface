@@ -1,6 +1,6 @@
 """Tests for the snapshot model and its JSON contract (spec S3, S5)."""
 
-from ac50b.state import DeviceInfo, Snapshot, utc_now_iso
+from bluetti_monitor.state import DeviceInfo, Snapshot, utc_now_iso
 
 
 SNAPSHOT_KEYS = {

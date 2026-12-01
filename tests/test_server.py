@@ -5,9 +5,9 @@ import json
 
 from aiohttp.test_utils import TestClient, TestServer
 
-from ac50b.poller import StateHub
-from ac50b.server import create_app
-from ac50b.state import DeviceInfo, Snapshot
+from bluetti_monitor.poller import StateHub
+from bluetti_monitor.server import create_app
+from bluetti_monitor.state import DeviceInfo, Snapshot
 
 
 def make_hub():
@@ -117,7 +117,7 @@ async def test_shutdown_without_callback_is_not_found():
 
 
 def make_hub_with_serial(serial):
-    from ac50b.state import DeviceInfo
+    from bluetti_monitor.state import DeviceInfo
 
     return StateHub(
         Snapshot(

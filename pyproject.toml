@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ac50b-dashboard"
+name = "bluetti-monitor"
 version = "0.1.0"
-description = "Local read-only web dashboard for a BLUETTI AC50B power station over Bluetooth LE"
+description = "Local read-only web monitor for BLUETTI power stations over Bluetooth LE"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -24,13 +24,13 @@ build = [
 ]
 
 [project.scripts]
-ac50b = "ac50b.cli:main"
+bluetti-monitor = "bluetti_monitor.cli:main"
 
 [tool.setuptools]
-packages = ["ac50b"]
+packages = ["bluetti_monitor"]
 
 [tool.setuptools.package-data]
-ac50b = ["web/*"]
+bluetti_monitor = ["web/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

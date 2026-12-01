@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Launcher for the AC50B dashboard. Run from anywhere:
-#   ./ac50b.sh            -> starts the dashboard (same as: ac50b serve)
-#   ./ac50b.sh scan       -> lists nearby stations
-#   ./ac50b.sh serve --demo
+# Launcher for Bluetti Monitor. Run from anywhere:
+#   ./bluetti-monitor.sh            -> starts the monitor (same as: bluetti-monitor serve)
+#   ./bluetti-monitor.sh scan       -> lists nearby stations
+#   ./bluetti-monitor.sh serve --demo
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -20,4 +20,4 @@ if [[ $# -eq 0 || "${1:-}" == --* ]]; then
 fi
 
 cd "$ROOT"
-exec "$PY" -m ac50b.cli "$@"
+exec "$PY" -m bluetti_monitor.cli "$@"

@@ -1,6 +1,6 @@
 """SQLite statistics store: one database file, created on first run and reopened afterwards.
 
-The energy integration mirrors the browser logic it replaces (ac50b/web/stats.js):
+The energy integration mirrors the browser logic it replaces (bluetti_monitor/web/stats.js):
   Wh += W * seconds / 3600, between two consecutive readings no more than 60 s apart.
 Output power = AC output + DC output; a reading is "charging" when AC input > 0.
 Failed reads and out-of-order readings change nothing.

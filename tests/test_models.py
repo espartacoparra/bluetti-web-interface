@@ -3,8 +3,8 @@
 import pytest
 from bluetti_bt_lib.devices import DEVICES
 
-from ac50b import ble
-from ac50b.ble import BleReadError, StationSession, is_bluetti_name
+from bluetti_monitor import ble
+from bluetti_monitor.ble import BleReadError, StationSession, is_bluetti_name
 
 
 class Result:

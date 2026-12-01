@@ -5,10 +5,10 @@ import asyncio
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
-from ac50b.manager import StationManager, UnknownDeviceError
-from ac50b.poller import StateHub
-from ac50b.server import create_app
-from ac50b.state import Snapshot
+from bluetti_monitor.manager import StationManager, UnknownDeviceError
+from bluetti_monitor.poller import StateHub
+from bluetti_monitor.server import create_app
+from bluetti_monitor.state import Snapshot
 
 A = "AA:BB:CC:DD:EE:01"
 B = "AA:BB:CC:DD:EE:02"

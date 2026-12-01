@@ -1,6 +1,6 @@
-"""Entry point for the packaged executables (PyInstaller builds ac50b.exe and ac50b-silent.exe).
+"""Entry point for the packaged executables (PyInstaller builds bluetti-monitor.exe and bluetti-monitor-silent.exe).
 
-Double-clicking the executable runs `serve` with no arguments, like ./ac50b.sh does.
+Double-clicking the executable runs `serve` with no arguments, like ./bluetti-monitor.sh does.
 """
 
 from __future__ import annotations
@@ -29,6 +29,6 @@ def _ensure_std_streams() -> None:
 
 if __name__ == "__main__":
     _ensure_std_streams()
-    from ac50b.cli import main
+    from bluetti_monitor.cli import main
 
     raise SystemExit(main(with_default_command(sys.argv[1:])))

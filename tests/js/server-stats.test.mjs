@@ -2,7 +2,7 @@
 // Pure checks of the GET /api/stats payload handling: no DOM, no fetch.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseServerStats, daySummary, recentSamples } from "../../ac50b/web/stats.js";
+import { parseServerStats, daySummary, recentSamples } from "../../bluetti_monitor/web/stats.js";
 
 const payload = {
   station: "AC50B-123",

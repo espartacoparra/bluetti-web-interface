@@ -2,8 +2,8 @@
 
 import pytest
 
-from ac50b.poller import StateHub, backoff_delay, poll_once
-from ac50b.state import Snapshot
+from bluetti_monitor.poller import StateHub, backoff_delay, poll_once
+from bluetti_monitor.state import Snapshot
 
 
 def empty_snapshot():

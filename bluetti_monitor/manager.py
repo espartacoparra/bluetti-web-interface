@@ -1,4 +1,4 @@
-"""Station selection: scan for AC50B devices and switch the active connection.
+"""Station selection: scan for BLUETTI devices and switch the active connection.
 
 Only one station is polled at a time. Switching cancels the current poll task,
 publishes a fresh empty snapshot for the new address, and starts a new poller on

@@ -10,7 +10,7 @@ import {
   dayKey,
   parseState,
   SAMPLE_EVERY_MS,
-} from "../../ac50b/web/stats.js";
+} from "../../bluetti_monitor/web/stats.js";
 
 const snap = (iso, over = {}) => ({
   connected: true,

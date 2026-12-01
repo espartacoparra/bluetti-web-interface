@@ -4,7 +4,7 @@
 //   Wh += W * seconds / 3600
 // Output power = AC output + DC output. A reading counts as "charging" when AC input > 0.
 
-export const STATS_KEY = "ac50b.stats.v1";
+export const STATS_KEY = "bluetti-monitor.stats.v1";
 
 // One statistics record per station, so two batteries never mix their energy.
 export function statsKeyFor(deviceId) {

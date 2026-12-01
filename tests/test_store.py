@@ -1,6 +1,6 @@
 """Tests for the SQLite statistics store: creation, reopen, energy integration (spec S5, revised)."""
 
-from ac50b.store import Store
+from bluetti_monitor.store import Store
 
 
 def reading(t_ms, *, soc=50, ac_in=0, ac_out=0, dc_out=0, connected=True):
@@ -15,7 +15,7 @@ def reading(t_ms, *, soc=50, ac_in=0, ac_out=0, dc_out=0, connected=True):
 
 
 def test_creates_database_file_on_first_open(tmp_path):
-    path = tmp_path / "data" / "ac50b.sqlite3"
+    path = tmp_path / "data" / "bluetti-monitor.sqlite3"
 
     store = Store(path)
     store.close()
@@ -24,7 +24,7 @@ def test_creates_database_file_on_first_open(tmp_path):
 
 
 def test_reopening_keeps_stored_days_and_samples(tmp_path):
-    path = tmp_path / "ac50b.sqlite3"
+    path = tmp_path / "bluetti-monitor.sqlite3"
     first = Store(path)
     first.record("SER1", reading(0, ac_out=100), now_ms=0)
     first.record("SER1", reading(10_000, ac_out=100), now_ms=10_000)
@@ -40,7 +40,7 @@ def test_reopening_keeps_stored_days_and_samples(tmp_path):
 
 
 def test_energy_is_integrated_from_power_over_time(tmp_path):
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
     # 100 W output during one hour, read every 60 s -> 100 Wh without charging.
     for i in range(61):
         store.record("SER1", reading(i * 60_000, ac_out=100), now_ms=i * 60_000)
@@ -53,7 +53,7 @@ def test_energy_is_integrated_from_power_over_time(tmp_path):
 
 
 def test_charging_counts_as_charge_consumption(tmp_path):
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
     for i in range(3):
         store.record("SER1", reading(i * 60_000, ac_in=200, ac_out=50), now_ms=i * 60_000)
     store.flush()
@@ -67,7 +67,7 @@ def test_charging_counts_as_charge_consumption(tmp_path):
 
 
 def test_gaps_longer_than_sixty_seconds_are_not_integrated(tmp_path):
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
     store.record("SER1", reading(0, ac_out=100), now_ms=0)
     store.record("SER1", reading(3_600_000, ac_out=100), now_ms=3_600_000)
     store.flush()
@@ -78,7 +78,7 @@ def test_gaps_longer_than_sixty_seconds_are_not_integrated(tmp_path):
 
 
 def test_failed_reads_do_not_change_stats(tmp_path):
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
     store.record("SER1", reading(0, ac_out=100), now_ms=0)
     store.record("SER1", reading(60_000, ac_out=100, connected=False), now_ms=60_000)
     store.flush()
@@ -89,7 +89,7 @@ def test_failed_reads_do_not_change_stats(tmp_path):
 
 
 def test_stations_are_stored_separately(tmp_path):
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
     store.record("SER1", reading(0, soc=80), now_ms=0)
     store.record("SER2", reading(0, soc=20), now_ms=0)
     store.flush()
@@ -102,7 +102,7 @@ def test_stations_are_stored_separately(tmp_path):
 
 
 def test_samples_are_written_every_ten_seconds(tmp_path):
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
     for i in range(0, 61):  # one reading per second for a minute
         store.record("SER1", reading(i * 1000, ac_out=10), now_ms=i * 1000)
     store.flush()
@@ -125,8 +125,8 @@ class FakeStore:
 
 
 def test_recorder_uses_serial_and_flushes_every_ten_seconds():
-    from ac50b.state import DeviceInfo, Snapshot
-    from ac50b.store import StatsRecorder
+    from bluetti_monitor.state import DeviceInfo, Snapshot
+    from bluetti_monitor.store import StatsRecorder
 
     clock = {"now": 0.0}
     store = FakeStore()
@@ -154,8 +154,8 @@ def test_recorder_uses_serial_and_flushes_every_ten_seconds():
 
 
 async def test_poll_once_passes_each_good_reading_to_on_reading():
-    from ac50b.poller import StateHub, poll_once
-    from ac50b.state import Snapshot
+    from bluetti_monitor.poller import StateHub, poll_once
+    from bluetti_monitor.state import Snapshot
 
     seen = []
     hub = StateHub(Snapshot(connected=False, source="ble", device=None))
@@ -174,11 +174,11 @@ async def test_poll_once_passes_each_good_reading_to_on_reading():
 
 
 async def test_poll_once_readings_reach_the_database_after_reopen(tmp_path):
-    from ac50b.poller import StateHub, poll_once
-    from ac50b.state import Snapshot
-    from ac50b.store import StatsRecorder
+    from bluetti_monitor.poller import StateHub, poll_once
+    from bluetti_monitor.state import Snapshot
+    from bluetti_monitor.store import StatsRecorder
 
-    path = tmp_path / "ac50b.sqlite3"
+    path = tmp_path / "bluetti-monitor.sqlite3"
     store = Store(path)
     hub = StateHub(Snapshot(connected=False, source="ble", device=None))
 
@@ -224,7 +224,7 @@ def _count(store, table):
 
 
 def test_import_writes_days_and_samples_into_an_empty_station(tmp_path):
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
 
     imported = store.import_station("SER1", {"2025-11-18": IMPORT_DAY}, [IMPORT_SAMPLE])
     state = store.load("SER1")
@@ -236,7 +236,7 @@ def test_import_writes_days_and_samples_into_an_empty_station(tmp_path):
 
 
 def test_import_is_refused_once_the_station_has_days(tmp_path):
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
     store.import_station("SER1", {"2025-11-18": IMPORT_DAY}, [IMPORT_SAMPLE])
 
     second = store.import_station("SER1", {"2024-01-01": IMPORT_DAY}, [])
@@ -249,7 +249,7 @@ def test_import_is_refused_once_the_station_has_days(tmp_path):
 
 
 def test_import_is_refused_when_recorder_already_stored_days(tmp_path):
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
     store.record("SER1", reading(0, ac_out=100), now_ms=0)
     store.flush()
 
@@ -260,7 +260,7 @@ def test_import_is_refused_when_recorder_already_stored_days(tmp_path):
 
 
 def test_import_does_not_touch_other_stations(tmp_path):
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
     store.import_station("SER1", {"2025-11-18": IMPORT_DAY}, [])
 
     imported = store.import_station("SER2", {"2025-11-18": IMPORT_DAY}, [])
@@ -270,7 +270,7 @@ def test_import_does_not_touch_other_stations(tmp_path):
 
 
 def test_import_of_empty_data_marks_nothing_but_returns_true(tmp_path):
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
 
     assert store.import_station("SER1", {}, []) is True
     assert _count(store, "days") == 0
@@ -278,7 +278,7 @@ def test_import_of_empty_data_marks_nothing_but_returns_true(tmp_path):
 
 
 def test_import_of_empty_days_with_samples_is_an_import(tmp_path):
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
 
     store.import_station("SER1", {}, [IMPORT_SAMPLE])
     state = store.load("SER1")
@@ -312,7 +312,7 @@ BAD_SAMPLES = [
 def test_import_rejects_invalid_days_and_writes_nothing(tmp_path):
     import pytest
 
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
     for bad in BAD_DAYS:
         with pytest.raises(ValueError):
             store.import_station("SER1", bad, [IMPORT_SAMPLE])
@@ -324,7 +324,7 @@ def test_import_rejects_invalid_days_and_writes_nothing(tmp_path):
 def test_import_rejects_invalid_samples_and_writes_nothing(tmp_path):
     import pytest
 
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
     for bad in BAD_SAMPLES:
         with pytest.raises(ValueError):
             store.import_station("SER1", {"2025-11-18": IMPORT_DAY}, bad)
@@ -336,14 +336,14 @@ def test_import_rejects_invalid_samples_and_writes_nothing(tmp_path):
 def test_import_rejects_blank_station_id(tmp_path):
     import pytest
 
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
     with pytest.raises(ValueError):
         store.import_station("", {}, [])
     store.close()
 
 
 def test_unflushed_recorder_days_block_the_import_and_survive_it(tmp_path):
-    store = Store(tmp_path / "ac50b.sqlite3")
+    store = Store(tmp_path / "bluetti-monitor.sqlite3")
     store.record("SER1", reading(0, ac_out=100), now_ms=0)  # still pending, not flushed
 
     imported = store.import_station("SER1", {"2025-11-18": IMPORT_DAY}, [])

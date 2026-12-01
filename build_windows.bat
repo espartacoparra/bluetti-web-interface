@@ -1,7 +1,7 @@
 @echo off
-rem Build ac50b.exe (console) and ac50b-silent.exe (no console window) on Windows.
+rem Build bluetti-monitor.exe (console) and bluetti-monitor-silent.exe (no console window) on Windows.
 rem Requires Python 3.11+ installed (the "py" launcher from python.org).
-rem Output: dist\ac50b.exe and dist\ac50b-silent.exe, which need no Python on the target PC.
+rem Output: dist\bluetti-monitor.exe and dist\bluetti-monitor-silent.exe, which need no Python on the target PC.
 
 setlocal
 cd /d "%~dp0"
@@ -19,13 +19,13 @@ if errorlevel 1 goto :fail
 if errorlevel 1 goto :fail
 
 echo Building executables ...
-.venv-build\Scripts\python.exe -m PyInstaller --noconfirm ac50b.spec
+.venv-build\Scripts\python.exe -m PyInstaller --noconfirm bluetti-monitor.spec
 if errorlevel 1 goto :fail
 
 echo.
 echo Done. Executables are in:
-echo   %cd%\dist\ac50b.exe          (console window)
-echo   %cd%\dist\ac50b-silent.exe   (no console window)
+echo   %cd%\dist\bluetti-monitor.exe          (console window)
+echo   %cd%\dist\bluetti-monitor-silent.exe   (no console window)
 endlocal
 exit /b 0
 

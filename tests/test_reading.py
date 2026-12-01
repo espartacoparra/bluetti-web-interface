@@ -8,7 +8,7 @@ from bluetti_bt_lib import DeviceReader, DeviceReaderConfig
 from bluetti_bt_lib.devices import AC50B
 from bluetti_bt_lib.utils.bleak_client_mock import ClientMockNoEncryption
 
-from ac50b.reading import decode_reading
+from bluetti_monitor.reading import decode_reading
 
 
 AC50B_MAC = "AA:BB:CC:DD:EE:FF"

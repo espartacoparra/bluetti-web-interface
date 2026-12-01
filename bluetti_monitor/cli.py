@@ -1,4 +1,4 @@
-"""Command line: `ac50b scan`, `ac50b serve` (with `--demo` for hardware-free runs)."""
+"""Command line: `bluetti-monitor scan`, `bluetti-monitor serve` (with `--demo` for hardware-free runs)."""
 
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ def ble_reader(address: str) -> ble.StationSession:
 async def _cmd_scan(timeout: float) -> int:
     stations = await ble.scan(timeout=timeout)
     if not stations:
-        print("No se encontraron estaciones AC50B cercanas.")
+        print("No se encontraron estaciones BLUETTI cercanas.")
         return 1
     for station in stations:
         print(f"{station['address']}  {station['name']}")
@@ -166,11 +166,11 @@ async def _serve(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="ac50b", description=__doc__)
+    parser = argparse.ArgumentParser(prog="bluetti-monitor", description=__doc__)
     parser.add_argument("-v", "--verbose", action="store_true", help="log debug output")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    scan_p = sub.add_parser("scan", help="buscar estaciones AC50B cercanas")
+    scan_p = sub.add_parser("scan", help="buscar estaciones BLUETTI cercanas")
     scan_p.add_argument("--timeout", type=float, default=8.0)
 
     serve_p = sub.add_parser("serve", help="iniciar el dashboard web local")
