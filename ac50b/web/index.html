@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BLUETTI AC50B · Panel en vivo</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">⚡</span>
+      <div>
+        <h1>BLUETTI AC50B</h1>
+        <p class="muted small">Panel local · solo lectura</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="status" class="pill pill-wait">Conectando…</span>
+      <button id="reset" class="ghost" type="button">Borrar estadísticas</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card devices">
+      <div class="devices-head">
+        <div>
+          <h2 class="section-title">Estación</h2>
+          <p id="device-current" class="muted small">Ninguna estación seleccionada.</p>
+        </div>
+        <button id="scan" class="ghost" type="button">Buscar estaciones</button>
+      </div>
+      <ul id="device-list" class="device-list"></ul>
+      <p class="muted small">Solo puede haber una conexión Bluetooth a la vez: al cambiar de estación se cierra la anterior. Cada estación guarda sus estadísticas por separado.</p>
+      <p id="device-msg" class="error small" hidden></p>
+    </section>
+
+    <section class="hero card">
+      <div id="ring" class="ring" aria-label="Batería">
+        <div class="ring-inner">
+          <span id="soc" class="soc-value">--</span><span class="soc-unit">%</span>
+          <span id="charge-state" class="muted small">--</span>
+        </div>
+      </div>
+      <div class="kpis">
+        <article class="kpi">
+          <p class="label">Salida CA</p>
+          <p class="value"><span id="ac-out">--</span><small> W</small></p>
+        </article>
+        <article class="kpi">
+          <p class="label">Entrada CA (carga)</p>
+          <p class="value"><span id="ac-in">--</span><small> W</small></p>
+        </article>
+        <article class="kpi">
+          <p class="label">Salida CC</p>
+          <p class="value"><span id="dc-out">--</span><small> W</small></p>
+        </article>
+        <article class="kpi">
+          <p class="label">Tiempo restante</p>
+          <p class="value"><span id="remaining">--</span><small> h</small></p>
+        </article>
+      </div>
+    </section>
+
+    <h2 class="section">Hoy</h2>
+    <section class="stats">
+      <article class="stat">
+        <p class="label">Consumo total</p>
+        <p class="value"><span id="today-total">--</span></p>
+      </article>
+      <article class="stat">
+        <p class="label">Consumo sin carga</p>
+        <p class="value"><span id="today-idle">--</span></p>
+      </article>
+      <article class="stat">
+        <p class="label">Consumo cargando</p>
+        <p class="value"><span id="today-charge-out">--</span></p>
+      </article>
+      <article class="stat">
+        <p class="label">Energía recibida</p>
+        <p class="value"><span id="today-in">--</span></p>
+      </article>
+      <article class="stat">
+        <p class="label">Tiempo cargando</p>
+        <p class="value"><span id="today-hours-charging">--</span></p>
+        <p class="muted small" id="today-pct">--</p>
+      </article>
+      <article class="stat">
+        <p class="label">Potencia media</p>
+        <p class="value"><span id="today-avg">--</span></p>
+      </article>
+      <article class="stat">
+        <p class="label">Batería hoy</p>
+        <p class="value"><span id="today-soc">--</span></p>
+      </article>
+    </section>
+
+    <h2 class="section">Gráficas</h2>
+    <section class="charts">
+      <article class="card chart">
+        <header><h3>Batería · últimas 24 h</h3></header>
+        <canvas id="chart-soc" aria-label="Gráfica de batería"></canvas>
+      </article>
+      <article class="card chart">
+        <header>
+          <h3>Potencia · última hora</h3>
+          <div class="legend">
+            <span><i style="background:var(--accent)"></i>Salida CA</span>
+            <span><i style="background:var(--warn)"></i>Salida CC</span>
+            <span><i style="background:var(--ok)"></i>Entrada CA</span>
+          </div>
+        </header>
+        <canvas id="chart-power" aria-label="Gráfica de potencia"></canvas>
+      </article>
+      <article class="card chart">
+        <header>
+          <h3>Consumo por día · 7 días</h3>
+          <div class="legend">
+            <span><i style="background:var(--accent)"></i>Sin carga</span>
+            <span><i style="background:var(--ok)"></i>Cargando</span>
+          </div>
+        </header>
+        <canvas id="chart-days" aria-label="Gráfica de consumo diario"></canvas>
+      </article>
+    </section>
+
+    <footer class="card">
+      <p id="updated" class="muted small">Sin datos todavía.</p>
+      <p id="error" class="error small" hidden></p>
+      <p class="muted small">Las estadísticas se guardan por estación en este navegador (localStorage). Los datos de la estación no se envían a ningún sitio.</p>
+    </footer>
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+// Pure statistics logic: no DOM, no storage access, so it can be unit-tested with node.
+//
+// Energy is integrated from power over the time between two consecutive readings:
+//   Wh += W * seconds / 3600
+// Output power = AC output + DC output. A reading counts as "charging" when AC input > 0.
+
+export const STATS_KEY = "ac50b.stats.v1";
+
+// One statistics record per station, so two batteries never mix their energy.
+export function statsKeyFor(deviceId) {
+  return `${STATS_KEY}:${deviceId}`;
+}
+export const MAX_GAP_S = 60; // longer gaps (sleep, outage) are not integrated
+export const SAMPLE_EVERY_MS = 15000; // stored chart samples: one per 15 s
+export const SAMPLE_RETENTION_MS = 24 * 3600 * 1000;
+export const DAY_MS = 24 * 3600 * 1000;
+
+export function emptyState() {
+  return { version: 1, lastUpdated: null, last: null, lastSampleAt: 0, days: {}, samples: [] };
+}
+
+const pad = (n) => String(n).padStart(2, "0");
+
+// Local calendar day, e.g. "2025-11-18".
+export function dayKey(ms) {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function emptyDay() {
+  return {
+    outNoChargeWh: 0,
+    outChargeWh: 0,
+    inWh: 0,
+    secCharging: 0,
+    secIdle: 0,
+    socMin: null,
+    socMax: null,
+  };
+}
+
+// Returns a new state with one reading applied. Failed polls (connected false),
+// repeated readings and out-of-order readings (not newer than the last one)
+// leave the state unchanged.
+export function recordSnapshot(state, snap) {
+  const ms = snap.updated_at ? Date.parse(snap.updated_at) : NaN;
+  if (!snap.connected || Number.isNaN(ms)) return state;
+  if (state.lastUpdated !== null && ms <= state.lastUpdated) return state;
+
+  const next = { ...state, days: { ...state.days }, samples: state.samples.slice() };
+  const current = {
+    soc: snap.battery_soc ?? null,
+    acIn: snap.ac_input_power ?? 0,
+    acOut: snap.ac_output_power ?? 0,
+    dcOut: snap.dc_output_power ?? 0,
+  };
+
+  // Integrate the previous reading's power over the elapsed interval.
+  if (state.last && state.lastUpdated !== null) {
+    const dt = (ms - state.lastUpdated) / 1000;
+    if (dt > 0 && dt <= MAX_GAP_S) {
+      const key = dayKey(state.lastUpdated);
+      const day = { ...emptyDay(), ...next.days[key] };
+      const outWh = ((state.last.acOut + state.last.dcOut) * dt) / 3600;
+      if (state.last.acIn > 0) {
+        day.outChargeWh += outWh;
+        day.inWh += (state.last.acIn * dt) / 3600;
+        day.secCharging += dt;
+      } else {
+        day.outNoChargeWh += outWh;
+        day.secIdle += dt;
+      }
+      next.days[key] = day;
+    }
+  }
+
+  if (current.soc !== null) {
+    const key = dayKey(ms);
+    const day = { ...emptyDay(), ...next.days[key] };
+    day.socMin = day.socMin === null ? current.soc : Math.min(day.socMin, current.soc);
+    day.socMax = day.socMax === null ? current.soc : Math.max(day.socMax, current.soc);
+    next.days[key] = day;
+  }
+
+  if (ms - state.lastSampleAt >= SAMPLE_EVERY_MS) {
+    next.samples.push({ t: ms, soc: current.soc, acIn: current.acIn, acOut: current.acOut, dcOut: current.dcOut });
+    next.lastSampleAt = ms;
+    const cutoff = ms - SAMPLE_RETENTION_MS;
+    next.samples = next.samples.filter((s) => s.t >= cutoff);
+  }
+
+  next.lastUpdated = ms;
+  next.last = current;
+  return next;
+}
+
+// Totals and rates for one calendar day.
+export function daySummary(state, key) {
+  const d = { ...emptyDay(), ...state.days[key] };
+  const totalWh = d.outNoChargeWh + d.outChargeWh;
+  const trackedS = d.secCharging + d.secIdle;
+  return {
+    key,
+    totalWh,
+    outNoChargeWh: d.outNoChargeWh,
+    outChargeWh: d.outChargeWh,
+    inWh: d.inWh,
+    hoursCharging: d.secCharging / 3600,
+    hoursIdle: d.secIdle / 3600,
+    pctCharging: trackedS > 0 ? (d.secCharging / trackedS) * 100 : 0,
+    avgOutW: trackedS > 0 ? totalWh / (trackedS / 3600) : 0,
+    socMin: d.socMin,
+    socMax: d.socMax,
+    trackedHours: trackedS / 3600,
+  };
+}
+
+// Last `days` calendar days ending today, oldest first, for bar charts.
+export function dailySeries(state, days, nowMs) {
+  const out = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const ms = nowMs - i * DAY_MS;
+    const key = dayKey(ms);
+    const s = daySummary(state, key);
+    out.push({
+      key,
+      label: new Date(ms).toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }),
+      outNoChargeWh: s.outNoChargeWh,
+      outChargeWh: s.outChargeWh,
+      inWh: s.inWh,
+    });
+  }
+  return out;
+}
+
+// Stored samples with t >= sinceMs, oldest first.
+export function recentSamples(state, sinceMs) {
+  return state.samples.filter((s) => s.t >= sinceMs);
+}
+
+// Parses stored JSON defensively; anything unexpected starts from an empty state.
+export function parseState(raw) {
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.version === 1 && parsed.days && Array.isArray(parsed.samples)) {
+      return { ...emptyState(), ...parsed };
+    }
+  } catch (_) {
+    /* corrupt or missing: start fresh */
+  }
+  return emptyState();
+}
