@@ -67,8 +67,13 @@ async def poll_once(
     address: str | None,
     source: str,
     interval: float,
+    on_reading: Callable[[Snapshot], None] | None = None,
 ) -> bool:
-    """Run one poll, publish the result, and return True on success."""
+    """Run one poll, publish the result, and return True on success.
+
+    `on_reading` gets every good reading (used to persist statistics). Its errors are
+    logged and never stop the poll loop.
+    """
     attempt_at = utc_now_iso()
     parsed = None
     error = None
@@ -87,21 +92,25 @@ async def poll_once(
             serial=reading["device_serial"],
             address=address,
         )
-        hub.publish(
-            Snapshot(
-                connected=True,
-                source=source,
-                device=device,
-                battery_soc=reading["battery_soc"],
-                time_remaining_hours=reading["time_remaining_hours"],
-                ac_input_power=reading["ac_input_power"],
-                ac_output_power=reading["ac_output_power"],
-                dc_output_power=reading["dc_output_power"],
-                updated_at=utc_now_iso(),
-                last_attempt_at=attempt_at,
-                poll_interval=interval,
-            )
+        snapshot = Snapshot(
+            connected=True,
+            source=source,
+            device=device,
+            battery_soc=reading["battery_soc"],
+            time_remaining_hours=reading["time_remaining_hours"],
+            ac_input_power=reading["ac_input_power"],
+            ac_output_power=reading["ac_output_power"],
+            dc_output_power=reading["dc_output_power"],
+            updated_at=utc_now_iso(),
+            last_attempt_at=attempt_at,
+            poll_interval=interval,
         )
+        hub.publish(snapshot)
+        if on_reading is not None:
+            try:
+                on_reading(snapshot)
+            except Exception as exc:  # storage problems must not stop polling
+                log.warning("recording reading failed: %s", exc)
         return True
 
     hub.publish(hub.snapshot.as_disconnected(error or "sin datos de la estación", attempt_at))
@@ -116,12 +125,13 @@ async def poll_forever(
     source: str,
     interval: float = 20.0,
     max_backoff: float = 300.0,
+    on_reading: Callable[[Snapshot], None] | None = None,
 ) -> None:
     """Poll until cancelled, backing off while the station is unreachable."""
     failures = 0
     while True:
         ok = await poll_once(
-            hub, read_once, address=address, source=source, interval=interval
+            hub, read_once, address=address, source=source, interval=interval, on_reading=on_reading
         )
         failures = 0 if ok else failures + 1
         await asyncio.sleep(backoff_delay(failures, interval, max_backoff))

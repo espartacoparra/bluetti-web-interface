@@ -7,14 +7,16 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 from aiohttp import web
 
 from .manager import StationManager, UnknownDeviceError
+from .paths import web_dir
 from .poller import StateHub
 
-STATIC_DIR = Path(__file__).parent / "web"
+STATIC_DIR = web_dir()
 HUB_KEY = web.AppKey("hub", StateHub)
 MANAGER_KEY = web.AppKey("manager", StationManager)
 STATIC_KEY = web.AppKey("static_dir", Path)
@@ -38,10 +40,21 @@ def _same_origin(request: web.Request) -> bool:
     return origin is None or origin == f"{request.scheme}://{request.host}"
 
 
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def _loopback_host(request: web.Request) -> bool:
+    """True when the Host header names this machine (guards against DNS rebinding)."""
+    return request.url.host in LOOPBACK_HOSTS
+
+
 def create_app(
     hub: StateHub,
     manager: StationManager | None = None,
     static_dir: Path = STATIC_DIR,
+    on_shutdown_request: Callable[[], None] | None = None,
+    stats_loader: Callable[[str], dict] | None = None,
+    importer: Callable[[str, dict, list], bool] | None = None,
 ) -> web.Application:
     app = web.Application()
     app[HUB_KEY] = hub
@@ -68,6 +81,36 @@ def create_app(
 
     async def state(request: web.Request) -> web.Response:
         return web.json_response(hub.snapshot.to_dict())
+
+    async def stats(request: web.Request) -> web.Response:
+        # Stored statistics of the active station (keyed by serial, like the UI).
+        serial = hub.snapshot.device.serial if hub.snapshot.device else None
+        if serial is None:
+            return web.json_response({"station": None, "days": {}, "samples": []})
+        if stats_loader is None:
+            return web.json_response({"station": serial, "days": {}, "samples": []})
+        data = stats_loader(serial)
+        return web.json_response({"station": serial, "days": data["days"], "samples": data["samples"]})
+
+    async def stats_import(request: web.Request) -> web.Response:
+        # One-time move of browser-saved statistics; the importer refuses stations that already have data.
+        if importer is None:
+            raise web.HTTPNotFound()
+        if not _same_origin(request):
+            raise web.HTTPForbidden()
+        try:
+            body = await request.json()
+        except ValueError:
+            raise web.HTTPBadRequest(text="invalid JSON")
+        if not isinstance(body, dict):
+            raise web.HTTPBadRequest(text="expected a JSON object")
+        try:
+            imported = importer(body.get("station"), body.get("days"), body.get("samples"))
+        except ValueError as exc:
+            raise web.HTTPBadRequest(text=str(exc))
+        if not imported:
+            return web.json_response({"imported": False, "reason": "already imported"}, status=409)
+        return web.json_response({"imported": True}, status=201)
 
     async def events(request: web.Request) -> web.StreamResponse:
         response = web.StreamResponse(
@@ -123,6 +166,14 @@ def create_app(
             return web.json_response({"error": "unknown device address"}, status=400)
         return web.json_response(mgr.state())
 
+    async def shutdown(request: web.Request) -> web.Response:
+        if on_shutdown_request is None:
+            raise web.HTTPNotFound()
+        if not _same_origin(request) or not _loopback_host(request):
+            raise web.HTTPForbidden()
+        on_shutdown_request()
+        return web.json_response({"status": "stopping"}, status=202)
+
     async def close_streams(app: web.Application) -> None:
         hub.close()
 
@@ -131,7 +182,10 @@ def create_app(
     app.router.add_get("/api/devices", devices)
     app.router.add_post("/api/devices/scan", devices_scan)
     app.router.add_post("/api/devices/select", devices_select)
+    app.router.add_post("/api/shutdown", shutdown)
     app.router.add_get("/api/state", state)
+    app.router.add_get("/api/stats", stats)
+    app.router.add_post("/api/stats/import", stats_import)
     app.router.add_get("/api/events", events)
     app.router.add_get("/static/{name:.+}", static)
     app.router.add_get("/{name:[A-Za-z0-9_-]+\\.(js|css)}", static)

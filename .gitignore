@@ -6,3 +6,9 @@ __pycache__/
 build/
 dist/
 .pytest_cache/
+
+# Statistics database (created at runtime, never versioned)
+data/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm

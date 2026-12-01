@@ -17,9 +17,11 @@ from aiohttp import web
 
 from . import ble
 from .manager import StationManager
+from .paths import default_db_path
 from .poller import StateHub
 from .server import create_app
 from .state import Snapshot
+from .store import StatsRecorder, Store
 
 DEFAULT_PORT = 8765
 
@@ -90,12 +92,20 @@ async def _serve(args: argparse.Namespace) -> int:
     hub = StateHub(
         Snapshot(connected=False, source=source, device=None, poll_interval=args.interval)
     )
+    # Real runs keep statistics in SQLite; --demo must not mix simulated data into it.
+    store = None
+    on_reading = None
+    if not args.demo:
+        store = Store(default_db_path())
+        on_reading = StatsRecorder(store)
+
     manager = StationManager(
         hub,
         source=source,
         scan=scan,
         make_reader=make_reader,
         interval=args.interval,
+        on_reading=on_reading,
     )
 
     if args.address:
@@ -109,7 +119,17 @@ async def _serve(args: argparse.Namespace) -> int:
         else:
             print("No encontré estaciones todavía: pulsa «Buscar» en el panel web.")
 
-    runner = web.AppRunner(create_app(hub, manager), shutdown_timeout=2.0)
+    # Created before the app so the UI's «Cerrar aplicación» button can request a stop.
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    app = create_app(
+        hub,
+        manager,
+        on_shutdown_request=lambda: loop.call_soon_threadsafe(stop.set),
+        stats_loader=store.load if store is not None else None,
+        importer=store.import_station if store is not None else None,
+    )
+    runner = web.AppRunner(app, shutdown_timeout=2.0)
     await runner.setup()
     site = web.TCPSite(runner, args.host, args.port)
     await site.start()
@@ -120,8 +140,6 @@ async def _serve(args: argparse.Namespace) -> int:
         webbrowser.open(url)
 
     # SIGTERM (kill) must close the BLE link too, or the station stays "connected".
-    stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         with contextlib.suppress(NotImplementedError):
             loop.add_signal_handler(sig, stop.set)
@@ -134,6 +152,9 @@ async def _serve(args: argparse.Namespace) -> int:
                 loop.remove_signal_handler(sig)  # a second Ctrl+C now exits immediately
         with contextlib.suppress(asyncio.TimeoutError):
             await asyncio.wait_for(manager.stop(), timeout=5.0)
+        if store is not None:
+            with contextlib.suppress(Exception):
+                store.close()  # writes the last pending samples and days
         with contextlib.suppress(asyncio.TimeoutError):
             await asyncio.wait_for(runner.cleanup(), timeout=5.0)
         # Exit the process now. Library tasks may ignore cancellation and would keep

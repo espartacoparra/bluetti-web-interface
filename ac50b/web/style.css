@@ -179,3 +179,4 @@ footer p { margin: 0; }
 .device-item small { color: var(--muted); font-size: .78rem; }
 .device-item:disabled { opacity: .6; cursor: wait; }
 button.ghost:disabled { opacity: .6; cursor: wait; }
+button.ghost.danger:hover { color: var(--warn); border-color: var(--warn); }

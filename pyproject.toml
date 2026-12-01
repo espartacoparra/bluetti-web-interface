@@ -19,6 +19,9 @@ dev = [
     "pytest>=8",
     "pytest-asyncio>=0.23",
 ]
+build = [
+    "pyinstaller>=6",
+]
 
 [project.scripts]
 ac50b = "ac50b.cli:main"

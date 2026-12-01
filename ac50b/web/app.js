@@ -1,37 +1,32 @@
-// Live dashboard: consumes /api/events (SSE), manages station selection, keeps
-// statistics per station in localStorage, and renders values and charts.
+// Live dashboard: consumes /api/events (SSE) for live values, manages station
+// selection, loads daily statistics from /api/stats, and renders values and charts.
 // All station text goes through textContent, never innerHTML.
 import {
-  statsKeyFor,
-  parseState,
   emptyState,
-  recordSnapshot,
+  parseServerStats,
   daySummary,
   dayKey,
   dailySeries,
   recentSamples,
+  statsKeyFor,
+  planLocalImport,
+  isImportDone,
 } from "./stats.js";
 import { drawLines, drawBars } from "./charts.js";
 
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
-const SAVE_EVERY_MS = 5000;
 const CHART_EVERY_MS = 5000;
+const STATS_EVERY_MS = 10000;
+const STATS_ERROR_MS = 5000;
 
 const el = (id) => document.getElementById(id);
-const storage = (() => {
-  try {
-    return window.localStorage;
-  } catch (_) {
-    return null;
-  }
-})();
 
-// Statistics of the station currently shown. statsId is the key used in storage.
-let statsId = null;
+// Statistics as returned by the server for the active station.
 let stats = emptyState();
-let dirty = false;
-let lastSaved = 0;
+// Station whose statistics are loaded (serial, or address when there is no serial).
+let statsStationId = null;
+let statsErrorTimer = null;
 let latest = null;
 let lastChartDraw = 0;
 
@@ -52,29 +47,60 @@ function fmtDuration(hours) {
 
 const getCss = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-// ---------- statistics storage, per station ----------
+// ---------- statistics from the server ----------
 
-function saveStats(force = false) {
-  if (!storage || !dirty || statsId === null) return;
-  const now = Date.now();
-  if (!force && now - lastSaved < SAVE_EVERY_MS) return;
+// The server integrates energy; the browser only reads the totals and samples.
+// On failure the last good statistics stay on screen and the error shows briefly.
+async function loadStats() {
+  const requestedId = statsStationId;
   try {
-    storage.setItem(statsKeyFor(statsId), JSON.stringify(stats));
-    lastSaved = now;
-    dirty = false;
+    const resp = await fetch("/api/stats", { cache: "no-store" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const parsed = parseServerStats(await resp.json());
+    if (!parsed) throw new Error("respuesta inesperada");
+    // The station changed while this request was in flight: drop the stale answer.
+    if (requestedId !== statsStationId) return;
+    stats = parsed;
   } catch (_) {
-    showError("No se pudieron guardar las estadísticas en el navegador.");
+    showStatsError();
+    return;
   }
+  renderToday(Date.now());
+  drawCharts(Date.now());
 }
 
-function switchStats(id) {
-  if (id === statsId) return;
-  saveStats(true); // flush the previous station before switching
-  statsId = id;
-  const raw = storage && id !== null ? storage.getItem(statsKeyFor(id)) : null;
-  stats = raw ? parseState(raw) : emptyState();
-  dirty = false;
-  lastChartDraw = 0;
+function showStatsError() {
+  showError("No se pudieron cargar las estadísticas; se muestran los últimos datos.");
+  clearTimeout(statsErrorTimer);
+  statsErrorTimer = setTimeout(() => showError(latest?.error), STATS_ERROR_MS);
+}
+
+// Stations whose browser-saved statistics were already offered to the server in this page load.
+const importAttempted = new Set();
+
+// Moves this station's localStorage statistics to the server, once per page load. Never rejects.
+// Network or 400 errors keep the local copy, so the next page load retries.
+async function importLocalStats(serial) {
+  if (importAttempted.has(serial)) return;
+  importAttempted.add(serial);
+  let raw;
+  try {
+    raw = localStorage.getItem(statsKeyFor(serial));
+  } catch (_) {
+    return; // storage not accessible: nothing to move
+  }
+  const plan = planLocalImport(serial, raw);
+  if (!plan) return;
+  try {
+    const resp = await fetch("/api/stats/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(plan.body),
+    });
+    if (isImportDone(resp.status)) localStorage.removeItem(plan.key);
+  } catch (_) {
+    /* server not reachable: keep the local copy and retry on the next load */
+  }
 }
 
 // ---------- rendering ----------
@@ -187,13 +213,15 @@ function drawCharts(now) {
 function onSnapshot(snapshot) {
   latest = snapshot;
   const id = snapshot.device?.serial ?? snapshot.device?.address ?? null;
-  if (id !== null) {
-    switchStats(id);
-    const next = recordSnapshot(stats, snapshot);
-    if (next !== stats) {
-      stats = next;
-      dirty = true;
-    }
+  if (id !== statsStationId) {
+    // Another station is active: drop the previous station's statistics and reload.
+    statsStationId = id;
+    stats = emptyState();
+    lastChartDraw = 0;
+    const serial = snapshot.device?.serial ?? null;
+    // With a serial, move the browser's copy first so the server's totals already include it.
+    if (serial) importLocalStats(serial).then(loadStats);
+    else loadStats();
   }
   renderLive(snapshot);
   const now = Date.now();
@@ -202,7 +230,6 @@ function onSnapshot(snapshot) {
     lastChartDraw = now;
     drawCharts(now);
   }
-  saveStats();
 }
 
 function connect() {
@@ -294,19 +321,28 @@ async function loadDevices() {
 
 el("scan").addEventListener("click", scanDevices);
 
+// Deleting statistics is an open decision: the button stays hidden and does nothing.
+el("reset").hidden = true;
 el("reset").addEventListener("click", () => {
-  if (!window.confirm("¿Borrar las estadísticas guardadas de esta estación?")) return;
-  stats = emptyState();
-  dirty = true;
-  saveStats(true);
-  lastChartDraw = 0;
-  if (latest) onSnapshot(latest);
+  // no-op guard: deletion is not implemented yet
 });
 
-window.addEventListener("pagehide", () => saveStats(true));
+el("close-app").addEventListener("click", async () => {
+  if (!window.confirm("¿Cerrar la aplicación? Se detendrá la lectura de la estación.")) return;
+  try {
+    await fetch("/api/shutdown", { method: "POST" });
+  } catch (_) {
+    /* the server may close the connection before answering: that is expected */
+  }
+  document.body.innerHTML =
+    '<main class="card"><h1>Aplicación cerrada</h1><p class="muted">Ya podés cerrar esta pestaña.</p></main>';
+});
+
 window.addEventListener("resize", () => drawCharts(Date.now()));
 
 renderToday(Date.now());
 drawCharts(Date.now());
 loadDevices();
+loadStats();
+setInterval(loadStats, STATS_EVERY_MS);
 connect();

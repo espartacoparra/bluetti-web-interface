@@ -150,3 +150,51 @@ export function parseState(raw) {
   }
   return emptyState();
 }
+
+// Validates a GET /api/stats payload. Days and samples are already integrated by the
+// server, so they are used as they are. Returns null when the shape is unexpected,
+// so the caller can keep the last good data.
+export function parseServerStats(payload) {
+  if (!payload || typeof payload !== "object") return null;
+  if (!payload.days || typeof payload.days !== "object" || Array.isArray(payload.days)) return null;
+  if (!Array.isArray(payload.samples)) return null;
+  return {
+    days: payload.days,
+    samples: payload.samples.filter((s) => s && typeof s.t === "number"),
+  };
+}
+
+// Fields sent for one stored day and one stored sample, as the server expects them.
+const IMPORT_DAY_KEYS = ["outNoChargeWh", "outChargeWh", "inWh", "secCharging", "secIdle", "socMin", "socMax"];
+const IMPORT_NULLABLE_KEYS = ["socMin", "socMax"];
+
+// Decides the one-time import of one station's browser-saved statistics. Returns null when
+// there is nothing to send; otherwise the localStorage key to remove once the server has
+// the data, and the POST body. Corrupt data becomes an empty import, never an error.
+export function planLocalImport(deviceId, raw) {
+  if (!deviceId || raw === null || raw === undefined) return null;
+  const state = parseState(raw);
+
+  const days = {};
+  for (const [dayKeyName, day] of Object.entries(state.days)) {
+    const source = day && typeof day === "object" ? day : {};
+    const out = {};
+    for (const field of IMPORT_DAY_KEYS) {
+      out[field] = source[field] ?? (IMPORT_NULLABLE_KEYS.includes(field) ? null : 0);
+    }
+    days[dayKeyName] = out;
+  }
+
+  // A sample without an integer timestamp cannot be placed on a chart: dropped, so it cannot block the import.
+  const samples = state.samples
+    .filter((s) => s && Number.isInteger(s.t))
+    .map((s) => ({ t: s.t, soc: s.soc ?? null, acIn: s.acIn ?? null, acOut: s.acOut ?? null, dcOut: s.dcOut ?? null }));
+
+  return { key: statsKeyFor(deviceId), body: { station: deviceId, days, samples } };
+}
+
+// The server has the data when it answered 201 (imported) or 409 (it already had data):
+// either way the local copy is obsolete. Anything else keeps the local copy for a retry.
+export function isImportDone(status) {
+  return status === 201 || status === 409;
+}

@@ -44,11 +44,13 @@ class StationManager:
         make_reader: ReaderFactory,
         interval: float = 1.0,
         max_backoff: float = 300.0,
+        on_reading: Callable[[Snapshot], None] | None = None,
     ):
         self.hub = hub
         self.source = source
         self.interval = interval
         self.max_backoff = max_backoff
+        self.on_reading = on_reading
         self._scan = scan
         self._make_reader = make_reader
         self.active: str | None = None
@@ -92,6 +94,7 @@ class StationManager:
                 source=self.source,
                 interval=self.interval,
                 max_backoff=self.max_backoff,
+                on_reading=self.on_reading,
             )
         )
 
